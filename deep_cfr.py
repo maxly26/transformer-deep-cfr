@@ -97,7 +97,8 @@ class DeepCFR:
                  hand_features=False, chip_actions=False, warm_start=False, adv_lr_decay=False,
                  card_buckets=False, relations=(), max_distance=3, action_queries=False,
                  action_queries_policy=False, adv_holdout=0.0, mlp_arch="default",
-                 mixing="attention", wager_relative=False, exporter=None):
+                 mixing="attention", wager_relative=False, exporter=None,
+                 sinusoidal_positions=False):
         self.games = list(games) if isinstance(games, (list, tuple)) else [games]
         self.game = self.games[0]
         self.model_type = model_type
@@ -136,6 +137,11 @@ class DeepCFR:
         self.action_queries = action_queries
         self.action_queries_policy = action_queries_policy
         self.mixing = mixing
+        if sinusoidal_positions and (model_type != "transformer" or relative_tokens):
+            raise ValueError("sinusoidal_positions swaps the absolute transformer's learned "
+                             "positions for the relative transformer's sinusoidal ones: it needs "
+                             "the transformer with absolute tokens.")
+        self.sinusoidal_positions = sinusoidal_positions
         if (self.relations or action_queries or action_queries_policy or mixing != "attention") \
                 and model_type != "transformer":
             raise ValueError("relations, action queries and mixing are transformer options.")
@@ -235,7 +241,8 @@ class DeepCFR:
                                      relations=self.relations, max_distance=self.max_distance,
                                      action_queries=(self.action_queries_policy if policy
                                                      else self.action_queries),
-                                     mixing=self.mixing)
+                                     mixing=self.mixing,
+                                     sinusoidal=True if self.sinusoidal_positions else None)
         else:
             net = models.SEQUENCE_MODELS[self.model_type](
                 self.num_actions, self.d_model, self.num_layers, relative=self.relative_tokens)

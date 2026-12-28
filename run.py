@@ -113,6 +113,10 @@ def build_parser():
     parser.add_argument("--layers", type=int, default=2, help="transformer layers")
     parser.add_argument("--eval-every", type=int, default=5)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--sinusoidal-positions", action="store_true",
+                        help="absolute-token transformer with the relative transformer's fixed "
+                             "sinusoidal positions instead of learned ones (position control); "
+                             "run names get _sinpos")
     parser.add_argument("--wager-relative", action="store_true",
                         help="relative encoding + each public action's faces-wager flag and "
                              "distance from the reference wager, and the same for the pending "
@@ -155,7 +159,7 @@ def configure(argv=None):
                               "max_distance", "action_queries", "action_queries_policy",
                               "adv_holdout", "traversal_budget", "sgd_budget", "results_dir",
                               "mlp_arch", "mixing", "dry_run", "wager_relative",
-                              "save_checkpoints") + EXPORT_KEYS
+                              "save_checkpoints", "sinusoidal_positions") + EXPORT_KEYS
                and value != parser.get_default(key)]
     if (args.player_tokens or args.decision_features or args.order_free or args.hand_features
             or args.chip_actions) and args.tokens != "relative":
@@ -186,6 +190,9 @@ def configure(argv=None):
                                        or args.action_queries_policy):
         parser.error("--mixing uniform is a separate ablation: not with --relations or "
                      "--action-queries")
+    if args.sinusoidal_positions and (args.model != "transformer" or args.tokens != "absolute"):
+        parser.error("--sinusoidal-positions needs --model transformer with --tokens absolute "
+                     "(the relative transformer already uses sinusoidal positions)")
     if args.sgd_budget is not None and not args.shared:
         parser.error("--sgd-budget needs a shared network (--shared or several --players)")
     if args.mlp_arch != "default":
@@ -214,6 +221,8 @@ def configure(argv=None):
         changed.append("advdecay")
     if args.card_buckets:
         changed.append("buckets")
+    if args.sinusoidal_positions:
+        changed.append("sinpos")
     if args.wager_relative:
         changed.append("wager")
     if args.hand_features:
@@ -274,7 +283,8 @@ def solver_kwargs(args, traversals, train_steps):
                 action_queries=args.action_queries,
                 action_queries_policy=args.action_queries_policy,
                 adv_holdout=args.adv_holdout, mlp_arch=args.mlp_arch,
-                mixing=args.mixing, wager_relative=args.wager_relative)
+                mixing=args.mixing, wager_relative=args.wager_relative,
+                sinusoidal_positions=args.sinusoidal_positions)
 
 
 def planned_outputs(argv):

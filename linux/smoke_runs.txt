@@ -1,0 +1,2 @@
+kuhn_smoke --game kuhn_poker --iterations 2 --traversals 10 --train-steps 10 --batch-size 64 --model transformer --lr 0.003 --players 2 3 --eval-players 4 --eval-every 1 --sinusoidal-positions --seed 0
+leduc_smoke --game leduc_poker --iterations 2 --traversals 10 --train-steps 10 --batch-size 64 --tokens absolute --players 2 4 --eval-players 3 --no-eval 4 --eval-every 1 --model transformer --lr 0.003 --sinusoidal-positions --seed 0

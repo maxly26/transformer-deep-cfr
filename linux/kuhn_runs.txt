@@ -1,0 +1,5 @@
+kuhn_B_s0 --game kuhn_poker --iterations 200 --train-steps 1000 --model transformer --lr 0.003 --players 2 3 --eval-players 4 --sinusoidal-positions --seed 0
+kuhn_B_s1 --game kuhn_poker --iterations 200 --train-steps 1000 --model transformer --lr 0.003 --players 2 3 --eval-players 4 --sinusoidal-positions --seed 1
+kuhn_B_s2 --game kuhn_poker --iterations 200 --train-steps 1000 --model transformer --lr 0.003 --players 2 3 --eval-players 4 --sinusoidal-positions --seed 2
+kuhn_B_s3 --game kuhn_poker --iterations 200 --train-steps 1000 --model transformer --lr 0.003 --players 2 3 --eval-players 4 --sinusoidal-positions --seed 3
+kuhn_B_s4 --game kuhn_poker --iterations 200 --train-steps 1000 --model transformer --lr 0.003 --players 2 3 --eval-players 4 --sinusoidal-positions --seed 4

@@ -220,20 +220,26 @@ def sinusoidal_positions(length, d_model):
 class Transformer(keras.Model):
     def __init__(self, num_actions, d_model=32, num_layers=2, num_heads=4, relative=False,
                  use_positions=True, relations=(), max_distance=3, action_queries=False,
-                 mixing="attention"):
+                 mixing="attention", sinusoidal=None):
         super().__init__()
+        if sinusoidal is None:
+            sinusoidal = relative
+        if relative and not sinusoidal:
+            raise ValueError("the relative encoding always uses sinusoidal positions")
         self.mixing = mixing
         self.relative = relative
+        self.sinusoidal = sinusoidal
         self.use_positions = use_positions
         self.relations = tuple(relations)
         self.max_distance = max_distance
         self.action_queries = action_queries
         self.field_embeddings = [layers.Embedding(tokenizer.VOCAB_SIZE, d_model)
                                  for _ in range(tokenizer.NUM_FIELDS)]
-        if relative:
+        if sinusoidal:
             self.positions = tf.constant(sinusoidal_positions(tokenizer.MAX_LEN, d_model))
+        if relative:
             self.scalar_projection = layers.Dense(d_model, use_bias=False)
-        else:
+        if not sinusoidal:
             self.position_embedding = layers.Embedding(tokenizer.MAX_LEN, d_model)
         self.blocks = [TransformerBlock(d_model, num_heads, self.relations, max_distance, mixing)
                        for _ in range(num_layers)]
@@ -244,17 +250,27 @@ class Transformer(keras.Model):
         else:
             self.head = layers.Dense(num_actions, kernel_initializer="zeros")
 
-    def call(self, tokens, return_scores=False):
-        tokens = tf.cast(tokens, tf.int32)
+    def position_vectors(self, length):
+        if self.sinusoidal:
+            return self.positions[:length]
+        return self.position_embedding(tf.range(length))
+
+    def embed_tokens(self, tokens):
         length = tf.shape(tokens)[1]
+        if self.sinusoidal and not self.use_positions:
+            h = 0.0
+        else:
+            h = self.position_vectors(length)
         if self.relative:
-            h = self.positions[:length] if self.use_positions else 0.0
             numbers = tf.cast(tokens[:, :, tokenizer.NUM_FIELDS:], tf.float32) / tokenizer.SCALE
             h = h + self.scalar_projection(numbers)
-        else:
-            h = self.position_embedding(tf.range(length))
         for i, embed in enumerate(self.field_embeddings):
             h = h + embed(tokens[:, :, i])
+        return h
+
+    def call(self, tokens, return_scores=False):
+        tokens = tf.cast(tokens, tf.int32)
+        h = self.embed_tokens(tokens)
 
         mask = (tokens[:, :, 0] != tokenizer.PAD)[:, None, :]
         ids = {kind: relation_ids(tokens, kind, self.max_distance) for kind in self.relations
